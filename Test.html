@@ -1,0 +1,39 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model Test</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<style>body{margin:0;background:#111;color:#0f0;font-family:monospace}
+#log{position:fixed;top:0;left:0;right:0;padding:14px;font-size:16px;white-space:pre-wrap;z-index:9}</style></head>
+<body><div id="log">test shuru...</div>
+<script>
+var log=document.getElementById('log');
+function say(t){log.textContent+='\n'+t;}
+say('THREE: '+(typeof THREE));
+say('GLTFLoader: '+(typeof THREE.GLTFLoader));
+var scene=new THREE.Scene();scene.background=new THREE.Color(0x222244);
+var camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,100);
+camera.position.set(0,2,7);camera.lookAt(0,1.5,0);
+var renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);document.body.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,1.2));
+var dl=new THREE.DirectionalLight(0xffffff,1);dl.position.set(3,6,5);scene.add(dl);
+var file='thanos_textured_rigged.glb';
+say('load kar raha hu: '+file);
+new THREE.GLTFLoader().load(file,function(g){
+ say('✅ MODEL AA GAYA!');
+ var m=g.scene;
+ var box=new THREE.Box3().setFromObject(m);
+ var size=new THREE.Vector3();box.getSize(size);
+ var center=new THREE.Vector3();box.getCenter(center);
+ say('size: '+size.x.toFixed(2)+' x '+size.y.toFixed(2)+' x '+size.z.toFixed(2));
+ var sc=3/size.y;m.scale.setScalar(sc);
+ m.position.set(-center.x*sc,-box.min.y*sc,-center.z*sc);
+ scene.add(m);
+ (function spin(){requestAnimationFrame(spin);m.rotation.y+=.01;renderer.render(scene,camera);})();
+},function(p){
+ if(p.total)say('loading '+Math.round(p.loaded/p.total*100)+'%');
+},function(e){
+ say('❌ LOAD FAIL: '+(e&&e.message?e.message:e));
+ say('file GitHub pe hai ya naam galat hai, ye check karna padega');
+});
+</script></body></html>
