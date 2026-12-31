@@ -1306,13 +1306,25 @@ refreshSel();updateUI();loop();
   {key:'humung',file:'models/humangasaur_ben_10-uacd.glb',h:3.4,side:'player'},
   {key:'four',file:'models/ben_10_reboot_fourarms.glb',h:3.0,side:'player'},
   {key:'heat',file:'models/heatblast.glb',h:2.5,side:'player'},
-  {key:'ben',file:'models/ben_10.glb',h:1.25,side:'player'},
-  {key:'gear5',file:'models/luffy_gear_5.glb',h:2.6,side:'player',float:true},
+  {key:'ben',file:'models/ben_10.glb',h:0.45,side:'player'},
+  {key:'gear5',file:'models/luffy_gear_5.glb',h:0.65,side:'player',float:true},
   {key:'enemyThanos',file:'models/thanos_textured_rigged.glb',h:3.0,side:'enemy'},
-  {key:'enemyBen',file:'models/ben_10.glb',h:1.25,side:'enemy'},
+  {key:'enemyBen',file:'models/ben_10.glb',h:0.45,side:'enemy'},
   {key:'gauntlet',file:'models/infinity_gauntlet_textured_no_rig.glb',h:1.25,side:'scene'}
  ];
  var models={},loaded=0,failed=[];
+ var scaleFix={};try{scaleFix=JSON.parse(localStorage.getItem('mcScale')||'{}')}catch(e){}
+ var curKey='ben';
+ addEventListener('keydown',function(e){
+  if(e.key!=='['&&e.key!==']')return;
+  var f=scaleFix[curKey]||1;
+  f*=e.key===']'?1.15:0.87;
+  scaleFix[curKey]=Math.round(f*100)/100;
+  try{localStorage.setItem('mcScale',JSON.stringify(scaleFix))}catch(err){}
+  statusBox.style.display='block';statusBox.style.background='#1565c0';
+  statusBox.textContent='📏 '+curKey+' size x'+scaleFix[curKey];
+  clearTimeout(statusBox._t);statusBox._t=setTimeout(function(){statusBox.style.display='none'},2500);
+ });
  var statusBox=document.createElement('div');
  statusBox.style.cssText='position:fixed;top:120px;left:50%;transform:translateX(-50%);z-index:9999;background:#1565c0;color:#fff;padding:12px 18px;border-radius:12px;font-weight:900;font-family:sans-serif;text-align:center';
  statusBox.textContent='⏳ MODEL LOAD HO RAHE HAI 0/'+DEFS.length;
@@ -1424,7 +1436,7 @@ refreshSel();updateUI();loop();
   var now=performance.now(),t=now/1000;
   var gear5On=(typeof forms!=='undefined'&&forms.luffy&&forms.luffy.gear5&&forms.luffy.gear5.visible);
   var pKey=gear5On?'gear5':((typeof started!=='undefined'&&started)?currentForm:selectedChar);
-  Object.keys(models).forEach(function(k){
+  curKey=pKey;Object.keys(models).forEach(function(k){var mm=models[k];mm.wrap.scale.setScalar(scaleFix[k]||1);
    var m=models[k];
    if(m.def.side==='player'){
     m.wrap.visible=(k===pKey);
