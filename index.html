@@ -1298,34 +1298,159 @@ refreshSel();updateUI();loop();
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 (function(){
- var benModel=null,benMixer=null,benClock=new THREE.Clock();
- function syncBen(){
-   if(!benModel)return;
-   var show=(typeof currentForm!=='undefined'&&currentForm==='ben'&&typeof selectedChar!=='undefined'&&selectedChar==='ben');
-   benModel.visible=show;
-   if(show&&typeof forms!=='undefined'&&forms.ben)forms.ben.g.visible=false;
- }
- try{
-  new THREE.GLTFLoader().load('models/ben.glb',function(gltf){
-   benModel=new THREE.Group();
-   var model=gltf.scene;
+ var DEFS=[
+  {key:'thanos',file:'models/thanos_textured_rigged.glb',h:3.5,side:'player'},
+  {key:'luffy',file:'models/luffy.glb',h:3.0,side:'player'},
+  {key:'alienx',file:'models/fusionfall_alien_x.glb',h:3.8,side:'player',float:true},
+  {key:'xlr8',file:'models/xlr8_-ben10.glb',h:3.0,side:'player'},
+  {key:'humung',file:'models/humangasaur_ben_10-uacd.glb',h:3.6,side:'player'},
+  {key:'four',file:'models/ben_10_reboot_fourarms.glb',h:3.4,side:'player'},
+  {key:'heat',file:'models/heatblast.glb',h:3.1,side:'player'},
+  {key:'ben',file:'models/ben_10.glb',h:3.0,side:'player'},
+  {key:'gear5',file:'models/luffy_gear_5.glb',h:3.1,side:'player',float:true},
+  {key:'enemyThanos',file:'models/thanos_textured_rigged.glb',h:3.5,side:'enemy'},
+  {key:'enemyBen',file:'models/ben_10.glb',h:3.0,side:'enemy'},
+  {key:'gauntlet',file:'models/infinity_gauntlet_textured_no_rig.glb',h:1.25,side:'scene'}
+ ];
+ var models={},loaded=0,failed=[];
+ var statusBox=document.createElement('div');
+ statusBox.style.cssText='position:fixed;top:120px;left:50%;transform:translateX(-50%);z-index:9999;background:#1565c0;color:#fff;padding:12px 18px;border-radius:12px;font-weight:900;font-family:sans-serif;text-align:center';
+ statusBox.textContent='⏳ MODEL LOAD HO RAHE HAI 0/'+DEFS.length;
+ document.body.appendChild(statusBox);
+ function toast(t,ok){statusBox.textContent=t;
+  statusBox.style.background=ok?'#00c853':'#c62828';
+  setTimeout(function(){statusBox.remove()},6000);}
+ function norm(n){return (n||'').toLowerCase().replace(/[^a-z]/g,'');}
+ function findBones(model){
+  var want={armL:['upperarml','lupperarm'],armR:['upperarmr','rupperarm'],
+   foreL:['forearml','lforearm'],foreR:['forearmr','rforearm'],
+   thighL:['thighl','lthigh'],thighR:['thighr','rthigh'],
+   shinL:['shinl','lshin','calfl','lcalf'],shinR:['shinr','rshin','calfr','rcalf'],
+   spine:['spine'],head:['head']};
+  var bones={},base={};
+  model.traverse(function(o){var n=norm(o.name);
+   Object.keys(want).forEach(function(k){
+    if(bones[k])return;
+    for(var i=0;i<want[k].length;i++){
+     if(n.indexOf(want[k][i])>=0&&n.indexOf('twist')<0){bones[k]=o;base[k]=o.quaternion.clone();break;}
+    }});});
+  return{bones:bones,base:base};}
+ function swing(m,key,angle,axisY){
+  var b=m.bones[key];if(!b)return;
+  b.quaternion.copy(m.base[key]);if(!angle)return;
+  var parent=m.def.side==='enemy'?enemy:player;
+  var wq=new THREE.Quaternion();b.getWorldQuaternion(wq);
+  var ax=axisY?new THREE.Vector3(0,1,0):new THREE.Vector3(1,0,0);
+  if(parent)ax.applyQuaternion(parent.getWorldQuaternion(new THREE.Quaternion()));
+  var q=new THREE.Quaternion().setFromAxisAngle(ax,angle);
+  var local=wq.clone().invert().multiply(q).multiply(wq);
+  b.quaternion.copy(m.base[key]).multiply(local);}
+ function loadOne(def,done){
+  var tried=false;
+  function attempt(path){
+  new THREE.GLTFLoader().load(path,function(gltf){
+   var wrap=new THREE.Group(),model=gltf.scene;
    var box=new THREE.Box3().setFromObject(model);
    var size=new THREE.Vector3();box.getSize(size);
    var center=new THREE.Vector3();box.getCenter(center);
-   var scale=size.y>0?3.0/size.y:1;
-   model.scale.setScalar(scale);
-   model.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);
-   benModel.add(model);
-   if(typeof player!=='undefined')player.add(benModel);
-   if(gltf.animations&&gltf.animations.length){
-     benMixer=new THREE.AnimationMixer(model);
-     benMixer.clipAction(gltf.animations[0]).play();
+   var sc=size.y>0?def.h/size.y:1;
+   model.scale.setScalar(sc);
+   model.position.set(-center.x*sc,-box.min.y*sc,-center.z*sc);
+   wrap.add(model);wrap.visible=false;
+   var parent=def.side==='player'?player:(def.side==='enemy'?enemy:scene);
+   if(parent)parent.add(wrap);
+   var fb=findBones(model);
+   var m={def:def,wrap:wrap,model:model,bones:fb.bones,base:fb.base,
+          mixer:null,clips:gltf.animations||[],lastAct:'',actStart:0};
+   if(m.clips.length){
+    m.mixer=new THREE.AnimationMixer(model);
+    var clip=m.clips.filter(function(c){return /idle|stand/i.test(c.name)})[0]||m.clips[0];
+    m.mixer.clipAction(clip).play();
    }
-   syncBen();
-   console.log('BEN GLB LOAD HO GAYA');
-  },undefined,function(e){console.log('models/ben.glb nahi mila, purana Ben chalega',e);});
- }catch(e){console.log(e)}
- setInterval(function(){syncBen();if(benMixer)benMixer.update(benClock.getDelta());},50);
+   models[def.key]=m;loaded++;statusBox.textContent='⏳ MODEL LOAD HO RAHE HAI '+loaded+'/'+DEFS.length+' ('+def.key+')';done();
+  },undefined,function(){
+    if(!tried){tried=true;attempt(def.file.replace('models/',''));return;}
+    failed.push(def.file);done();});
+  }
+  attempt(def.file);
+ }
+ var idx=0;
+ function next(){
+  if(idx>=DEFS.length){
+   if(loaded)toast('✅ '+loaded+' MODEL LOAD HO GAYE'+(failed.length?' | ❌ '+failed.length+' nahi mile':''),!failed.length);
+   else toast('❌ MODEL NAHI MILE - models folder check kar',false);
+   return;}
+  loadOne(DEFS[idx++],next);
+ }
+ function animateModel(m,act,moving,air,t,now){
+  if(act!==m.lastAct){m.lastAct=act;m.actStart=now;
+   if(m.mixer&&m.clips.length){
+    var want=/punch|attack|hit/i.test(act)?/punch|attack|hit/i:
+             /kick/i.test(act)?/kick/i:/idle|stand/i;
+    var clip=m.clips.filter(function(c){return want.test(c.name)})[0];
+    if(clip){m.mixer.stopAllAction();m.mixer.clipAction(clip).play();}
+   }}
+  var age=(now-m.actStart)/1000;
+  var aL=Math.sin(t*2.2)*.08,aR=-aL,fL=-.35,fR=-.35;
+  var lL=.06,lR=-.06,sL=.08,sR=.08,lean=Math.sin(t*2.2)*.03,twist=0;
+  var bob=m.def.float?.22+Math.sin(t*1.8)*.12:Math.abs(Math.sin(t*2.2))*.035;
+  if(m.def.key==='xlr8'){lean=.45;bob=Math.abs(Math.sin(t*14))*.05;}
+  if(moving&&!air){var w=t*11;aL=Math.sin(w)*.75;aR=-aL;fL=fR=-.5;
+   lL=-Math.sin(w)*.8;lR=Math.sin(w)*.8;
+   sL=Math.max(0,-Math.sin(w))*.9+.1;sR=Math.max(0,Math.sin(w))*.9+.1;
+   lean=.18;bob=Math.abs(Math.sin(w))*.09;}
+  if(air&&!act){aL=-2.4;aR=-.5;lL=-.8;lR=.45;sL=1.1;lean=-.1;bob=0;}
+  if(/punch/i.test(act)){var p=Math.sin(Math.min(age/.34,1)*Math.PI);
+   if(/punchL/i.test(act)){aL=-1.55*p;fL=-.1;twist=.55*p;aR=.45*p;}
+   else{aR=-1.55*p;fR=-.1;twist=-.55*p;aL=.45*p;}
+   lean=.28*p;}
+  if(/kick/i.test(act)){var p2=Math.sin(Math.min(age/.42,1)*Math.PI);
+   lR=-1.75*p2;aL=-.9*p2;aR=.7*p2;lean=-.22*p2;twist=-.35*p2;}
+  if(/grab|ult|heat|four|humung/i.test(act)){aL=-2.4;aR=-2.4;fL=fR=-.25;lean=.3;}
+  if(m.def.key==='cannon'){m.wrap.rotation.x-=0.25;}
+  swing(m,'armL',aL);swing(m,'armR',aR);swing(m,'foreL',fL);swing(m,'foreR',fR);
+  swing(m,'thighL',lL);swing(m,'thighR',lR);swing(m,'shinL',sL);swing(m,'shinR',sR);
+  swing(m,'spine',lean);if(twist)swing(m,'spine',twist,true);
+  m.wrap.position.y=bob;
+  m.wrap.rotation.y=twist*.35;
+  m.wrap.rotation.x=lean*.35;
+  if(m.mixer)m.mixer.update(1/60);
+ }
+ function loop(){
+  requestAnimationFrame(loop);
+  var now=performance.now(),t=now/1000;
+  var gear5On=(typeof forms!=='undefined'&&forms.luffy&&forms.luffy.gear5&&forms.luffy.gear5.visible);
+  var pKey=gear5On?'gear5':((typeof started!=='undefined'&&started)?currentForm:selectedChar);
+  Object.keys(models).forEach(function(k){
+   var m=models[k];
+   if(m.def.side==='player'){
+    m.wrap.visible=(k===pKey);
+    if(m.wrap.visible){
+     if(typeof forms!=='undefined'&&forms[pKey])forms[pKey].g.visible=false;
+     if(gear5On&&forms.luffy)forms.luffy.g.visible=false;
+     animateModel(m,(typeof P!=='undefined'?P.act:''),(typeof P!=='undefined'&&P.moving),
+       (typeof player!=='undefined'&&player.position.y>.55),t,now);
+    }
+   }else if(m.def.side==='enemy'){
+    var show=(k==='enemyThanos'&&enemyForm==='thanos')||(k==='enemyBen'&&enemyForm==='ben');
+    m.wrap.visible=show;
+    if(show){
+     if(typeof enemyForms!=='undefined'&&enemyForms[enemyForm])enemyForms[enemyForm].g.visible=false;
+     animateModel(m,(typeof E!=='undefined'?E.act:''),false,
+       (typeof enemy!=='undefined'&&enemy.position.y>.55),t,now);
+    }
+   }else if(k==='gauntlet'){
+    var showG=(typeof cutscene!=='undefined'&&cutscene&&typeof hand3d!=='undefined'&&hand3d.visible);
+    m.wrap.visible=!!showG;
+    if(showG){
+     m.wrap.position.copy(hand3d.position);
+     m.wrap.rotation.copy(hand3d.rotation);
+     hand3d.visible=false;
+    }
+   }
+  });
+ }
+ next();loop();
 })();
 </script>
 </body></html>
