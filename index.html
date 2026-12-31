@@ -1299,17 +1299,17 @@ refreshSel();updateUI();loop();
 <script>
 (function(){
  var DEFS=[
-  {key:'thanos',file:'models/thanos_textured_rigged.glb',h:3.5,side:'player'},
-  {key:'luffy',file:'models/luffy.glb',h:3.0,side:'player'},
-  {key:'alienx',file:'models/fusionfall_alien_x.glb',h:3.8,side:'player',float:true},
-  {key:'xlr8',file:'models/xlr8_-ben10.glb',h:3.0,side:'player'},
-  {key:'humung',file:'models/humangasaur_ben_10-uacd.glb',h:3.6,side:'player'},
-  {key:'four',file:'models/ben_10_reboot_fourarms.glb',h:3.4,side:'player'},
-  {key:'heat',file:'models/heatblast.glb',h:3.1,side:'player'},
-  {key:'ben',file:'models/ben_10.glb',h:3.0,side:'player'},
-  {key:'gear5',file:'models/luffy_gear_5.glb',h:3.1,side:'player',float:true},
-  {key:'enemyThanos',file:'models/thanos_textured_rigged.glb',h:3.5,side:'enemy'},
-  {key:'enemyBen',file:'models/ben_10.glb',h:3.0,side:'enemy'},
+  {key:'thanos',file:'models/thanos_textured_rigged.glb',h:2.2,side:'player'},
+  {key:'luffy',file:'models/luffy.glb',h:1.7,side:'player'},
+  {key:'alienx',file:'models/fusionfall_alien_x.glb',h:2.3,side:'player',float:true},
+  {key:'xlr8',file:'models/xlr8_-ben10.glb',h:1.8,side:'player'},
+  {key:'humung',file:'models/humangasaur_ben_10-uacd.glb',h:2.4,side:'player'},
+  {key:'four',file:'models/ben_10_reboot_fourarms.glb',h:2.2,side:'player'},
+  {key:'heat',file:'models/heatblast.glb',h:1.8,side:'player'},
+  {key:'ben',file:'models/ben_10.glb',h:1.8,side:'player'},
+  {key:'gear5',file:'models/luffy_gear_5.glb',h:1.9,side:'player',float:true},
+  {key:'enemyThanos',file:'models/thanos_textured_rigged.glb',h:2.2,side:'enemy'},
+  {key:'enemyBen',file:'models/ben_10.glb',h:1.8,side:'enemy'},
   {key:'gauntlet',file:'models/infinity_gauntlet_textured_no_rig.glb',h:1.25,side:'scene'}
  ];
  var models={},loaded=0,failed=[];
@@ -1322,11 +1322,11 @@ refreshSel();updateUI();loop();
   setTimeout(function(){statusBox.remove()},6000);}
  function norm(n){return (n||'').toLowerCase().replace(/[^a-z]/g,'');}
  function findBones(model){
-  var want={armL:['upperarml','lupperarm'],armR:['upperarmr','rupperarm'],
-   foreL:['forearml','lforearm'],foreR:['forearmr','rforearm'],
-   thighL:['thighl','lthigh'],thighR:['thighr','rthigh'],
-   shinL:['shinl','lshin','calfl','lcalf'],shinR:['shinr','rshin','calfr','rcalf'],
-   spine:['spine'],head:['head']};
+  var want={armL:['upperarml','lupperarm','leftarm','arml'],armR:['upperarmr','rupperarm','rightarm','armr'],
+   foreL:['forearml','lforearm','leftforearm'],foreR:['forearmr','rforearm','rightforearm'],
+   thighL:['thighl','lthigh','leftupleg','upleql','leftthigh'],thighR:['thighr','rthigh','rightupleg','rightthigh'],
+   shinL:['shinl','lshin','calfl','lcalf','leftleg','leftshin'],shinR:['shinr','rshin','calfr','rcalf','rightleg','rightshin'],
+   spine:['spine','chest','torso'],head:['head']};
   var bones={},base={};
   model.traverse(function(o){var n=norm(o.name);
    Object.keys(want).forEach(function(k){
@@ -1356,6 +1356,9 @@ refreshSel();updateUI();loop();
    var sc=size.y>0?def.h/size.y:1;
    model.scale.setScalar(sc);
    model.position.set(-center.x*sc,-box.min.y*sc,-center.z*sc);
+   if(def.key==='luffy'||def.key==='gear5'){model.traverse(function(o){
+     if(o.isMesh&&o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(function(mt){
+       mt.flatShading=false;if('roughness' in mt)mt.roughness=.65;mt.needsUpdate=true;});}});}
    wrap.add(model);wrap.visible=false;
    var parent=def.side==='player'?player:(def.side==='enemy'?enemy:scene);
    if(parent)parent.add(wrap);
@@ -1391,9 +1394,9 @@ refreshSel();updateUI();loop();
     if(clip){m.mixer.stopAllAction();m.mixer.clipAction(clip).play();}
    }}
   var age=(now-m.actStart)/1000;
-  var aL=Math.sin(t*2.2)*.08,aR=-aL,fL=-.35,fR=-.35;
+  var aL=Math.sin(t*3.2)*.35,aR=-aL,fL=-.55+Math.sin(t*3.2)*.2,fR=-.55-Math.sin(t*3.2)*.2;
   var lL=.06,lR=-.06,sL=.08,sR=.08,lean=Math.sin(t*2.2)*.03,twist=0;
-  var bob=m.def.float?.22+Math.sin(t*1.8)*.12:Math.abs(Math.sin(t*2.2))*.035;
+  var bob=m.def.float?.22+Math.sin(t*1.8)*.12:Math.abs(Math.sin(t*3.2))*.09;
   if(m.def.key==='xlr8'){lean=.45;bob=Math.abs(Math.sin(t*14))*.05;}
   if(moving&&!air){var w=t*11;aL=Math.sin(w)*.75;aR=-aL;fL=fR=-.5;
    lL=-Math.sin(w)*.8;lR=Math.sin(w)*.8;
@@ -1411,9 +1414,9 @@ refreshSel();updateUI();loop();
   swing(m,'armL',aL);swing(m,'armR',aR);swing(m,'foreL',fL);swing(m,'foreR',fR);
   swing(m,'thighL',lL);swing(m,'thighR',lR);swing(m,'shinL',sL);swing(m,'shinR',sR);
   swing(m,'spine',lean);if(twist)swing(m,'spine',twist,true);
-  m.wrap.position.y=bob;
-  m.wrap.rotation.y=twist*.35;
-  m.wrap.rotation.x=lean*.35;
+  m.wrap.position.y=bob;m.wrap.position.z=(/punch|kick/i.test(act)?Math.sin(Math.min(age/.35,1)*Math.PI)*.45:0);
+  m.wrap.rotation.y=twist*.35+Math.sin(t*3.2)*.07;
+  m.wrap.rotation.x=lean*.5;m.wrap.rotation.z=Math.sin(t*3.2)*.045;
   if(m.mixer)m.mixer.update(1/60);
  }
  function loop(){
@@ -1451,6 +1454,34 @@ refreshSel();updateUI();loop();
   });
  }
  next();loop();
+})();
+</script>
+<script>
+(function(){
+ var help=document.createElement('div');
+ help.innerHTML='⌨️ PC: <b>A/D</b> move &nbsp; <b>W/Space</b> jump &nbsp; <b>Z</b> punch (hold=special) &nbsp; <b>X</b> kick &nbsp; <b>C</b> grab &nbsp; <b>V</b> ult &nbsp; <b>F</b> block';
+ help.style.cssText='position:fixed;bottom:6px;left:50%;transform:translateX(-50%);z-index:9998;background:rgba(0,0,0,.55);color:#fff;padding:6px 14px;border-radius:20px;font:600 13px sans-serif;white-space:nowrap';
+ if(matchMedia('(pointer:fine)').matches)document.body.appendChild(help);
+ var held={},punchT=null,punchHeld=false;
+ addEventListener('keydown',function(e){
+  if(e.repeat)return;var k=e.key.toLowerCase();held[k]=1;
+  if(k==='a'||k==='arrowleft')keys.left=1;
+  if(k==='d'||k==='arrowright')keys.right=1;
+  if(k==='w'||k==='arrowup'||k===' '){e.preventDefault();jump();}
+  if(k==='z'){punchHeld=false;punchT=setTimeout(function(){punchHeld=true;
+    if(selectedChar=='luffy')gatling();else heatAttack();},420);}
+  if(k==='x')attack('kick');
+  if(k==='c')attack('grab');
+  if(k==='v')attack('ult');
+  if(k==='f')P.blocking=true;
+ });
+ addEventListener('keyup',function(e){
+  var k=e.key.toLowerCase();held[k]=0;
+  if(k==='a'||k==='arrowleft')keys.left=0;
+  if(k==='d'||k==='arrowright')keys.right=0;
+  if(k==='z'){clearTimeout(punchT);if(!punchHeld)attack('punch');punchHeld=false;}
+  if(k==='f')P.blocking=false;
+ });
 })();
 </script>
 </body></html>
